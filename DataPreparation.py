@@ -1,40 +1,51 @@
-import torch 
-from torch import nn 
+import torch
 import pandas as pd
 
-from Data import leave_one_out_split, load_ratings
+from Data import GENRES, load_items, load_users
 
 
-class MFDataset(torch.utils.data.Dataset):
-    def __init__(self, data: pd.DataFrame):
-        self.users = torch.tensor(data["user"], dtype=torch.long)
-        self.items = torch.tensor(data["item"], dtype=torch.long)
-        self.ratings = torch.tensor(data["ratings"], dtype=torch.float32)
+class BPRDataset(torch.utils.data.Dataset):
+    # (user, movie he watched, random movie he didn't watch)
+    # the rating itself is not used: for top-K recommendations it's enough to know that the user watched the movie
+    def __init__(self, data: pd.DataFrame, seen: torch.Tensor):
+        self.users = torch.tensor(data["user"].values, dtype=torch.long)
+        self.items = torch.tensor(data["item"].values, dtype=torch.long)
+        self.seen = seen
+        self.n_items = seen.shape[1]
+        self.sample_negatives()
 
+    def sample_negatives(self):
+        # called before every epoch so the model sees different negatives
+        negatives = torch.randint(0, self.n_items, (len(self.users),))
+        # resample the ones that the user actually watched (a few tries is enough, collisions are rare)
+        for _ in range(10):
+            bad = self.seen[self.users, negatives]
+            if not bad.any():
+                break
+            negatives[bad] = torch.randint(0, self.n_items, (int(bad.sum()),))
+        self.negatives = negatives
 
     def __len__(self):
-        return len(self.ratings)
-    
+        return len(self.users)
+
     def __getitem__(self, index):
-        return self.users[index], self.items[index], self.ratings[index]
-
-def get_train_and_test_datasets():
-    train, test = leave_one_out_split(load_ratings())
-    train_dataset = MFDataset(train)
-    test_dataset = MFDataset(test)
-    return train_dataset, test_dataset
+        return self.users[index], self.items[index], self.negatives[index]
 
 
-if __name__ == "__main__":
-    train, test = leave_one_out_split(load_ratings())
+def seen_matrix(data: pd.DataFrame, n_users, n_items) -> torch.Tensor:
+    # seen[u, i] = True if user u rated movie i
+    seen = torch.zeros(n_users, n_items, dtype=torch.bool)
+    seen[torch.tensor(data["user"].values), torch.tensor(data["item"].values)] = True
+    return seen
 
-    train_data = MFDataset(train)
-    test_data = MFDataset(test)
-    print(len(train_data))
-    print(train_data[0])
 
-    loader = torch.utils.data.DataLoader(train_data, batch_size=4)
-    users, items, ratings = next(iter(loader))
-    print(users.shape, users.dtype)
-    print(test)
-    print(next(iter(test_data)))
+def item_features():
+    # genres as multi-hot vector, shape (n_items, 19)
+    items = load_items().sort_values("item")
+    return torch.tensor(items[GENRES].values, dtype=torch.float32)
+
+
+def user_features():
+    # (age_group, gender, occupation) for every user, shape (n_users, 3)
+    users = load_users().sort_values("user")
+    return torch.tensor(users[["age_group", "gender", "occupation"]].values, dtype=torch.long)
