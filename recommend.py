@@ -1,4 +1,3 @@
-# python recommend.py --user 42   (train the model first: python train.py)
 import argparse
 
 import torch

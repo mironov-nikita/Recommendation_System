@@ -3,9 +3,6 @@ from torch import nn
 
 
 class Recommender(nn.Module):
-    # score(u, i) = <user vector, item vector> + item bias
-    # (user bias doesn't change the order of movies for one user, so it's useless for ranking)
-    # subclasses only say where the vectors come from
     def user_vectors(self, users):
         raise NotImplementedError
 
@@ -18,7 +15,6 @@ class Recommender(nn.Module):
         return (u * i).sum(-1) + bias
 
     def score_for_all(self, users):
-        # scores for all movies at once, shape (len(users), n_items)
         i, bias = self.item_vectors(torch.arange(self.n_items))
         return self.user_vectors(users) @ i.T + bias
 
@@ -42,7 +38,6 @@ class MatrixFactorization(Recommender):
 
 
 class UsersTower(nn.Module):
-    # user id + age group + gender + occupation -> vector
     def __init__(self, n_users, user_features, dim=64):
         super().__init__()
         self.register_buffer("features", user_features)
@@ -68,7 +63,6 @@ class UsersTower(nn.Module):
 
 
 class ItemsTower(nn.Module):
-    # movie id + genres -> vector
     def __init__(self, n_items, item_features, dim=64):
         super().__init__()
         self.register_buffer("features", item_features)
@@ -88,7 +82,6 @@ class ItemsTower(nn.Module):
 
 
 class TwoTowersModel(Recommender):
-    # same scoring as MF, only vectors come from towers with features
     def __init__(self, n_users, n_items, user_features, item_features, dim=64):
         super().__init__()
         self.users_tower = UsersTower(n_users, user_features, dim)

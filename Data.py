@@ -32,14 +32,12 @@ def load_ratings() -> pd.DataFrame:
     path = download_movielens() / "u.data"
     df = pd.read_csv(path, sep="\t", names=["user", "item", "ratings", "timestamp"])
 
-    # ids in the dataset start from 1
     df["user"] -= 1
     df["item"] -= 1
     return df
 
 
 def load_items() -> pd.DataFrame:
-    # item | title | release date | video release date | url | 19 genre flags
     path = download_movielens() / "u.item"
     columns = ["item", "title", "release", "video_release", "url"] + GENRES
     df = pd.read_csv(path, sep="|", names=columns, encoding="latin-1")
@@ -48,12 +46,10 @@ def load_items() -> pd.DataFrame:
 
 
 def load_users() -> pd.DataFrame:
-    # user | age | gender | occupation | zip code
     path = download_movielens() / "u.user"
     df = pd.read_csv(path, sep="|", names=["user", "age", "gender", "occupation", "zip"])
     df["user"] -= 1
 
-    # turn everything into small integer ids for embeddings
     df["age_group"] = pd.cut(df["age"], bins=[0, 18, 25, 35, 45, 50, 56, 100], labels=False)
     df["gender"] = (df["gender"] == "F").astype(int)
     df["occupation"] = df["occupation"].astype("category").cat.codes
@@ -61,7 +57,6 @@ def load_users() -> pd.DataFrame:
 
 
 def leave_one_out_split(df: pd.DataFrame):
-    # the last rated movie of every user goes to test
     df = df.sort_values(["user", "timestamp"])
     test = df.groupby("user").tail(1)
     train = df.drop(test.index)
@@ -69,7 +64,6 @@ def leave_one_out_split(df: pd.DataFrame):
 
 
 def train_val_test_split(df: pd.DataFrame):
-    # last movie -> test, the one before it -> validation (to choose the epoch without looking at test)
     train, test = leave_one_out_split(df)
     train, val = leave_one_out_split(train)
     return train, val, test

@@ -16,7 +16,6 @@ CHECKPOINT_DIR = Path(__file__).parent / "checkpoints"
 
 
 def top_k_for_all(model, seen, k):
-    # top-k movies for every user, without movies the user already watched
     model.eval()
     with torch.no_grad():
         scores = model.score_for_all(torch.arange(seen.shape[0]))
@@ -35,7 +34,6 @@ def train_one_epoch(model, loader, optimizer):
     total = 0.0
     for users, pos, neg in loader:
         optimizer.zero_grad()
-        # BPR: the watched movie should get a higher score than a random one
         loss = -F.logsigmoid(model(users, pos) - model(users, neg)).mean()
         loss.backward()
         optimizer.step()
@@ -78,7 +76,6 @@ def main():
         loss = train_one_epoch(model, loader, optimizer)
         val_scores = run_metrics(model, seen_train, val_relevant, k=10)
         print(f"Epoch {epoch:2d} | loss {loss:.4f} | val HR@10 {val_scores['hit_rate']:.4f} NDCG@10 {val_scores['ndcg']:.4f}")
-        # keep the epoch with the best validation NDCG, test is not used for any decisions
         if val_scores["ndcg"] > best_ndcg:
             best_ndcg, best_epoch = val_scores["ndcg"], epoch
             best_state = copy.deepcopy(model.state_dict())

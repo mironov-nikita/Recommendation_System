@@ -5,7 +5,6 @@ from Metrics import evaluate
 
 
 class PopularityRecommender:
-    # recommends the most popular movies the user hasn't watched yet
     def __init__(self, train: pd.DataFrame, seen: pd.DataFrame):
         self.ranking = train["item"].value_counts().index.tolist()
         self.seen = seen.groupby("user")["item"].apply(set).to_dict()
@@ -22,7 +21,6 @@ class PopularityRecommender:
 
 
 if __name__ == "__main__":
-    # same split as in train.py, so the numbers can be compared
     train, val, test = train_val_test_split(load_ratings())
     test_relevant = test.groupby("user")["item"].apply(set).to_dict()
 
