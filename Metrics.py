@@ -29,9 +29,7 @@ def ndcg_at_k(ranked, relevant, k):
  
  
 def evaluate(recommend_fn, test_relevant, k=10):
-    """
-    test_relevant: dict {user: set(items)}
-    """
+    # {user: set(items)}
     sums = {"hit_rate": 0.0, "precision": 0.0, "recall": 0.0, "ndcg": 0.0}
     users = list(test_relevant)
     for user in users:
